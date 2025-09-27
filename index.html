@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureMessenger</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 400px;
+            overflow: hidden;
+        }
+
+        .screen {
+            padding: 30px;
+            display: none;
+        }
+
+        .active {
+            display: block;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .chat-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        .chat-item {
+            padding: 15px;
+            border-bottom: 1px solid #e1e5e9;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .chat-item:hover {
+            background: #f8f9fa;
+        }
+
+        .message-area {
+            height: 300px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            padding: 15px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            background: #fafbfc;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            max-width: 80%;
+        }
+
+        .message.own {
+            background: #667eea;
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.other {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .online-status {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .online {
+            background: #28a745;
+        }
+
+        .offline {
+            background: #dc3545;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: #28a745;
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Экран регистрации -->
+        <div id="registerScreen" class="screen active">
+            <h1>📱 SecureMessenger</h1>
+            <div class="form-group">
+                <input type="text" id="nicknameInput" placeholder="Придумайте никнейм" maxlength="20">
+            </div>
+            <button onclick="register()">Начать общение</button>
+        </div>
+
+        <!-- Экран чатов -->
+        <div id="chatsScreen" class="screen">
+            <h1>💬 Мои чаты</h1>
+            <div class="user-info">
+                <div>ID: <span id="userID"></span></div>
+                <div>Ник: <span id="userNickname"></span></div>
+                <button onclick="showSettings()" style="margin-top: 10px; background: #6c757d;">Настройки</button>
+            </div>
+            <div class="form-group">
+                <input type="text" id="searchUser" placeholder="Найти пользователя по username" onkeyup="searchUser()">
+            </div>
+            <div id="searchResults" class="chat-list"></div>
+            <div id="chatsList" class="chat-list"></div>
+            <button onclick="logout()">Выйти</button>
+        </div>
+
+        <!-- Экран настроек -->
+        <div id="settingsScreen" class="screen">
+            <h1>⚙️ Настройки</h1>
+            <div class="form-group">
+                <input type="text" id="usernameInput" placeholder="Установите username">
+                <small style="color: #666; display: block; margin-top: 5px;">По этому имени вас смогут найти</small>
+            </div>
+            <button onclick="setUsername()">Сохранить username</button>
+            <button onclick="showChats()" style="background: #6c757d; margin-top: 10px;">Назад к чатам</button>
+        </div>
+
+        <!-- Экран чата -->
+        <div id="chatScreen" class="screen">
+            <h1 id="chatWithUser"></h1>
+            <div class="message-area" id="messageArea"></div>
+            <div class="form-group">
+                <input type="text" id="messageInput" placeholder="Введите сообщение..." onkeypress="handleKeyPress(event)">
+                <button onclick="sendMessage()">Отправить</button>
+            </div>
+            <button onclick="showChats()" style="background: #6c757d;">Назад к чатам</button>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        class SecureMessenger {
+            constructor() {
+                this.users = JSON.parse(localStorage.getItem('messenger_users')) || {};
+                this.messages = JSON.parse(localStorage.getItem('messenger_messages')) || {};
+                this.currentUser = null;
+                this.currentChat = null;
+                this.init();
+            }
+
+            init() {
+                this.showScreen('registerScreen');
+            }
+
+            generateID() {
+                return 'USER_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            register(nickname) {
+                if (!nickname.trim()) {
+                    this.showNotification('Введите никнейм');
+                    return;
+                }
+
+                const userID = this.generateID();
+                this.currentUser = {
+                    id: userID,
+                    nickname: nickname.trim(),
+                    username: null,
+                    registered: new Date().toISOString()
+                };
+
+                this.users[userID] = this.currentUser;
+                this.saveData();
+
+                document.getElementById('userID').textContent = userID;
+                document.getElementById('userNickname').textContent = nickname;
+                this.showScreen('chatsScreen');
+                this.loadChats();
+            }
+
+            setUsername(username) {
+                if (!username.trim()) {
+                    this.showNotification('Введите username');
+                    return;
+                }
+
+                // Проверка уникальности username
+                for (let userID in this.users) {
+                    if (this.users[userID].username === username.trim() && userID !== this.currentUser.id) {
+                        this.showNotification('Этот username уже занят');
+                        return;
+                    }
+                }
+
+                this.currentUser.username = username.trim();
+                this.users[this.currentUser.id] = this.currentUser;
+                this.saveData();
+                this.showNotification('Username успешно установлен');
+            }
+
+            searchUser(query) {
+                const results = document.getElementById('searchResults');
+                results.innerHTML = '';
+
+                if (!query.trim()) return;
+
+                const foundUsers = [];
+                for (let userID in this.users) {
+                    const user = this.users[userID];
+                    if (user.username && user.username.toLowerCase().includes(query.toLowerCase()) && userID !== this.currentUser.id) {
+                        foundUsers.push(user);
+                    }
+                }
+
+                if (foundUsers.length === 0) {
+                    results.innerHTML = '<div style="text-align: center; color: #666;">Пользователи не найдены</div>';
+                    return;
+                }
+
+                foundUsers.forEach(user => {
+                    const div = document.createElement('div');
+                    div.className = 'chat-item';
+                    div.innerHTML = `
+                        <strong>@${user.username}</strong> (${user.nickname})
+                        <button onclick="messenger.startChat('${user.id}')" style="width: auto; padding: 5px 10px; margin-top: 5px;">
+                            Написать
+                        </button>
+                    `;
+                    results.appendChild(div);
+                });
+            }
+
+            startChat(userID) {
+                if (!this.users[userID]) {
+                    this.showNotification('Пользователь не найден');
+                    return;
+                }
+
+                this.currentChat = userID;
+                const user = this.users[userID];
+                document.getElementById('chatWithUser').textContent = `💬 Чат с @${user.username || user.nickname}`;
+                this.showScreen('chatScreen');
+                this.loadMessages();
+            }
+
+            sendMessage(text) {
+                if (!text.trim() || !this.currentChat) return;
+
+                const message = {
+                    id: 'MSG_' + Date.now(),
+                    from: this.currentUser.id,
+                    to: this.currentChat,
+                    text: text.trim(),
+                    timestamp: new Date().toISOString()
+                };
+
+                if (!this.messages[this.currentChat]) {
+                    this.messages[this.currentChat] = [];
+                }
+                this.messages[this.currentChat].push(message);
+                this.saveData();
+
+                document.getElementById('messageInput').value = '';
+                this.loadMessages();
+            }
+
+            loadMessages() {
+                const area = document.getElementById('messageArea');
+                area.innerHTML = '';
+
+                if (!this.currentChat || !this.messages[this.currentChat]) return;
+
+                this.messages[this.currentChat].forEach(msg => {
+                    const div = document.createElement('div');
+                    div.className = `message ${msg.from === this.currentUser.id ? 'own' : 'other'}`;
+                    div.innerHTML = `
+                        <div style="font-size: 12px; opacity: 0.7;">
+                            ${msg.from === this.currentUser.id ? 'Вы' : this.users[msg.from].nickname}
+                        </div>
+                        <div>${msg.text}</div>
+                        <div style="font-size: 10px; opacity: 0.5; text-align: right;">
+                            ${new Date(msg.timestamp).toLocaleTimeString()}
+                        </div>
+                    `;
+                    area.appendChild(div);
+                });
+
+                area.scrollTop = area.scrollHeight;
+            }
+
+            loadChats() {
+                const list = document.getElementById('chatsList');
+                list.innerHTML = '';
+
+                let hasChats = false;
+
+                for (let userID in this.messages) {
+                    if (this.messages[userID].length > 0 && this.users[userID]) {
+                        hasChats = true;
+                        const user = this.users[userID];
+                        const lastMessage = this.messages[userID][this.messages[userID].length - 1];
+                        
+                        const div = document.createElement('div');
+                        div.className = 'chat-item';
+                        div.onclick = () => this.startChat(userID);
+                        div.innerHTML = `
+                            <strong>${user.username ? '@' + user.username : user.nickname}</strong>
+                            <div style="font-size: 12px; color: #666;">
+                                ${lastMessage.text.substring(0, 50)}...
+                            </div>
+                            <div style="font-size: 10px; color: #999;">
+                                ${new Date(lastMessage.timestamp).toLocaleDateString()}
+                            </div>
+                        `;
+                        list.appendChild(div);
+                    }
+                }
+
+                if (!hasChats) {
+                    list.innerHTML = '<div style="text-align: center; color: #666;">У вас пока нет чатов</div>';
+                }
+            }
+
+            showScreen(screenName) {
+                document.querySelectorAll('.screen').forEach(screen => {
+                    screen.classList.remove('active');
+                });
+                document.getElementById(screenName).classList.add('active');
+            }
+
+            showNotification(text) {
+                const notification = document.getElementById('notification');
+                notification.textContent = text;
+                notification.style.display = 'block';
+                setTimeout(() => {
+                    notification.style.display = 'none';
+                }, 3000);
+            }
+
+            saveData() {
+                localStorage.setItem('messenger_users', JSON.stringify(this.users));
+                localStorage.setItem('messenger_messages', JSON.stringify(this.messages));
+            }
+
+            logout() {
+                this.currentUser = null;
+                this.currentChat = null;
+                this.showScreen('registerScreen');
+            }
+        }
+
+        // Глобальные функции для HTML
+        const messenger = new SecureMessenger();
+
+        function register() {
+            const nickname = document.getElementById('nicknameInput').value;
+            messenger.register(nickname);
+        }
+
+        function setUsername() {
+            const username = document.getElementById('usernameInput').value;
+            messenger.setUsername(username);
+        }
+
+        function searchUser() {
+            const query = document.getElementById('searchUser').value;
+            messenger.searchUser(query);
+        }
+
+        function sendMessage() {
+            const text = document.getElementById('messageInput').value;
+            messenger.sendMessage(text);
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function showSettings() {
+            document.getElementById('usernameInput').value = messenger.currentUser?.username || '';
+            messenger.showScreen('settingsScreen');
+        }
+
+        function showChats() {
+            messenger.showScreen('chatsScreen');
+            messenger.loadChats();
+        }
+
+        function logout() {
+            messenger.logout();
+        }
+
+        // Автосохранение при закрытии страницы
+        window.addEventListener('beforeunload', () => {
+            messenger.saveData();
+        });
+    </script>
+</body>
+</html>
